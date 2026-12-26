@@ -41,7 +41,12 @@ function strings(input: unknown): string[] {
 }
 
 function collect(ast: any, ids: Set<string>, exceptions: Set<string>) {
-  if (ast.license) ids.add(ast.license);
+  if (ast.license) {
+    // spdx-expression-parse preserves the deprecated `GPL-2.0+` spelling as
+    // `{ license: "GPL-2.0", plus: true }`. SPDX's canonical identifier is
+    // `GPL-2.0-or-later`; use it for metadata lookup so "only" is not shown.
+    ids.add(ast.plus ? `${ast.license}-or-later` : ast.license);
+  }
   if (ast.exception) exceptions.add(ast.exception);
   if (ast.left) collect(ast.left, ids, exceptions);
   if (ast.right) collect(ast.right, ids, exceptions);

@@ -28,6 +28,15 @@ test("returns metadata and full text only for exact known IDs", () => {
   expect(licenseInfo("unknown")).toBeNull();
 });
 
+test("normalizes the deprecated plus suffix to the SPDX or-later ID", () => {
+  expect(parseLicenses("GPL-2.0+")).toMatchObject([
+    { valid: true, known: true, licenses: ["GPL-2.0-or-later"] },
+  ]);
+  expect(licenseDetails("GPL-2.0+")).toMatchObject([
+    { id: "GPL-2.0-or-later", name: "GNU General Public License v2.0 or later" },
+  ]);
+});
+
 test("returns deduplicated metadata from expression arrays", () => {
   expect(licenseDetails(["MIT OR Apache-2.0", "MIT"] ).map(({ id }) => id)).toEqual(["MIT", "Apache-2.0"]);
 });
