@@ -15,6 +15,7 @@ export type LicenseMetadata = {
 export type ParsedLicenseExpression = {
   expression: string;
   valid: boolean;
+  known: boolean;
   ast?: ReturnType<typeof spdxExpressionParse>;
   licenses: string[];
   exceptions: string[];
@@ -59,7 +60,8 @@ export function parseLicenses(input: LicenseInput | unknown): ParsedLicenseExpre
       if (unknown.length || unknownExceptions.length) {
         return {
           expression,
-          valid: false,
+          valid: true,
+          known: false,
           ast,
           licenses: [...ids],
           exceptions: [...exceptions],
@@ -69,11 +71,12 @@ export function parseLicenses(input: LicenseInput | unknown): ParsedLicenseExpre
           ].filter(Boolean).join("; "),
         };
       }
-      return { expression, valid: true, ast, licenses: [...ids], exceptions: [...exceptions] };
+      return { expression, valid: true, known: true, ast, licenses: [...ids], exceptions: [...exceptions] };
     } catch (error) {
       return {
         expression,
         valid: false,
+        known: false,
         licenses: [],
         exceptions: [],
         error: error instanceof Error ? error.message : String(error),

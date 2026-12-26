@@ -14,9 +14,9 @@ test("parses SPDX expressions and collects license and exception IDs", () => {
 
 test("keeps array entries independent and reports invalid identifiers", () => {
   expect(parseLicenses(["MIT", "LicenseRef-custom", "not an expression"])).toMatchObject([
-    { valid: true, licenses: ["MIT"] },
-    { valid: false, licenses: ["LicenseRef-custom"], error: "Unknown SPDX license identifier: LicenseRef-custom" },
-    { valid: false, licenses: [], error: expect.any(String) },
+    { valid: true, known: true, licenses: ["MIT"] },
+    { valid: true, known: false, licenses: ["LicenseRef-custom"], error: "Unknown SPDX license identifier: LicenseRef-custom" },
+    { valid: false, known: false, licenses: [], error: expect.any(String) },
   ]);
 });
 
