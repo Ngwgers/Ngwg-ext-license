@@ -1,15 +1,24 @@
 import spdxExpressionParse = require("spdx-expression-parse");
-import spdxExceptions = require("spdx-exceptions/index.json");
 import spdxLicenseList = require("spdx-license-list/full");
+import exceptionsData from "./exceptions.json";
 
 export type LicenseInput = string | string[];
 
 export type LicenseMetadata = {
   id: string;
   name: string;
-  url: string;
+  url: string | null;
   osiApproved: boolean;
   licenseText: string;
+};
+
+export type LicenseExceptionMetadata = {
+  id: string;
+  name: string;
+  url: string | null;
+  licenseText: string;
+  seeAlso: string[];
+  deprecated: boolean;
 };
 
 export type ParsedLicenseExpression = {
@@ -24,13 +33,27 @@ export type ParsedLicenseExpression = {
 
 type SpdxLicense = {
   name: string;
-  url: string;
+  url?: string;
   osiApproved: boolean;
   licenseText: string;
 };
 
 const licenses = spdxLicenseList as Record<string, SpdxLicense>;
-const exceptionIds = new Set(spdxExceptions as string[]);
+const exceptions = exceptionsData as Record<string, Omit<LicenseExceptionMetadata, "id">>;
+const exceptionIds = new Set(Object.keys(exceptions));
+
+function hasOwn(value: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+function webUrl(value: unknown): string | null {
+  return typeof value === "string" && /^https?:\/\//i.test(value) ? value : null;
+}
+
+function canonicalLicenseId(id: string, plus: boolean): string {
+  const later = `${id}-or-later`;
+  return plus && hasOwn(licenses, later) ? later : id;
+}
 
 function strings(input: unknown): string[] {
   const values = Array.isArray(input) ? input : [input];
@@ -45,7 +68,7 @@ function collect(ast: any, ids: Set<string>, exceptions: Set<string>) {
     // spdx-expression-parse preserves the deprecated `GPL-2.0+` spelling as
     // `{ license: "GPL-2.0", plus: true }`. SPDX's canonical identifier is
     // `GPL-2.0-or-later`; use it for metadata lookup so "only" is not shown.
-    ids.add(ast.plus ? `${ast.license}-or-later` : ast.license);
+    ids.add(canonicalLicenseId(ast.license, ast.plus === true));
   }
   if (ast.exception) exceptions.add(ast.exception);
   if (ast.left) collect(ast.left, ids, exceptions);
@@ -94,8 +117,15 @@ export function parseLicenses(input: LicenseInput | unknown): ParsedLicenseExpre
 export function licenseInfo(input: unknown): LicenseMetadata | null {
   if (typeof input !== "string") return null;
   const id = input.trim();
+  if (!hasOwn(licenses, id)) return null;
   const license = licenses[id];
-  return license ? { id, ...license } : null;
+  return {
+    id,
+    name: license.name,
+    url: webUrl(license.url),
+    osiApproved: license.osiApproved,
+    licenseText: license.licenseText,
+  };
 }
 
 /** Return the full SPDX text for one exact license identifier. */
@@ -117,6 +147,41 @@ export function licenseDetails(input: LicenseInput | unknown): LicenseMetadata[]
   });
 }
 
+/** Return metadata for one exact SPDX license exception identifier. */
+export function licenseExceptionInfo(input: unknown): LicenseExceptionMetadata | null {
+  if (typeof input !== "string") return null;
+  const id = input.trim();
+  if (!hasOwn(exceptions, id)) return null;
+  const exception = exceptions[id];
+  return {
+    id,
+    name: exception.name,
+    url: webUrl(exception.url),
+    licenseText: exception.licenseText,
+    seeAlso: [...exception.seeAlso],
+    deprecated: exception.deprecated,
+  };
+}
+
+/** Return the full SPDX text for one exact license exception identifier. */
+export function licenseExceptionText(input: unknown): string | null {
+  return licenseExceptionInfo(input)?.licenseText ?? null;
+}
+
+/** Return the SPDX reference URL for one exact license exception identifier. */
+export function licenseExceptionUrl(input: unknown): string | null {
+  return licenseExceptionInfo(input)?.url ?? null;
+}
+
+/** Return metadata for every known exception referenced by expressions. */
+export function licenseExceptionDetails(input: LicenseInput | unknown): LicenseExceptionMetadata[] {
+  const ids = new Set(parseLicenses(input).flatMap((result) => result.exceptions));
+  return [...ids].flatMap((id) => {
+    const info = licenseExceptionInfo(id);
+    return info ? [info] : [];
+  });
+}
+
 const helper = {
   name: "license",
   version: "1.0.0",
@@ -126,6 +191,10 @@ const helper = {
     licenseText,
     licenseUrl,
     licenseDetails,
+    licenseExceptionInfo,
+    licenseExceptionText,
+    licenseExceptionUrl,
+    licenseExceptionDetails,
   },
 };
 

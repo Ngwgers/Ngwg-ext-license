@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "spdx-expression-parse": "^5.0.0",
-    "spdx-exceptions": "^2.5.0",
     "spdx-license-list": "^6.12.0"
   },
   "devDependencies": {
