@@ -1,0 +1,124 @@
+import spdxExpressionParse = require("spdx-expression-parse");
+import spdxExceptions = require("spdx-exceptions/index.json");
+import spdxLicenseList = require("spdx-license-list/full");
+
+export type LicenseInput = string | string[];
+
+export type LicenseMetadata = {
+  id: string;
+  name: string;
+  url: string;
+  osiApproved: boolean;
+  licenseText: string;
+};
+
+export type ParsedLicenseExpression = {
+  expression: string;
+  valid: boolean;
+  ast?: ReturnType<typeof spdxExpressionParse>;
+  licenses: string[];
+  exceptions: string[];
+  error?: string;
+};
+
+type SpdxLicense = {
+  name: string;
+  url: string;
+  osiApproved: boolean;
+  licenseText: string;
+};
+
+const licenses = spdxLicenseList as Record<string, SpdxLicense>;
+const exceptionIds = new Set(spdxExceptions as string[]);
+
+function strings(input: unknown): string[] {
+  const values = Array.isArray(input) ? input : [input];
+  return values.flatMap((value) => {
+    if (typeof value !== "string") return [];
+    return value.split(",").map((part) => part.trim()).filter(Boolean);
+  });
+}
+
+function collect(ast: any, ids: Set<string>, exceptions: Set<string>) {
+  if (ast.license) ids.add(ast.license);
+  if (ast.exception) exceptions.add(ast.exception);
+  if (ast.left) collect(ast.left, ids, exceptions);
+  if (ast.right) collect(ast.right, ids, exceptions);
+}
+
+/** Parse one or more SPDX expressions and collect the referenced identifiers. */
+export function parseLicenses(input: LicenseInput | unknown): ParsedLicenseExpression[] {
+  return strings(input).map((expression) => {
+    try {
+      const ast = spdxExpressionParse(expression);
+      const ids = new Set<string>();
+      const exceptions = new Set<string>();
+      collect(ast, ids, exceptions);
+      const unknown = [...ids].filter((id) => !licenses[id]);
+      const unknownExceptions = [...exceptions].filter((id) => !exceptionIds.has(id));
+      if (unknown.length || unknownExceptions.length) {
+        return {
+          expression,
+          valid: false,
+          ast,
+          licenses: [...ids],
+          exceptions: [...exceptions],
+          error: [
+            unknown.length ? `Unknown SPDX license identifier: ${unknown.join(", ")}` : "",
+            unknownExceptions.length ? `Unknown SPDX exception identifier: ${unknownExceptions.join(", ")}` : "",
+          ].filter(Boolean).join("; "),
+        };
+      }
+      return { expression, valid: true, ast, licenses: [...ids], exceptions: [...exceptions] };
+    } catch (error) {
+      return {
+        expression,
+        valid: false,
+        licenses: [],
+        exceptions: [],
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  });
+}
+
+/** Return known SPDX metadata for an exact license identifier. */
+export function licenseInfo(input: unknown): LicenseMetadata | null {
+  if (typeof input !== "string") return null;
+  const id = input.trim();
+  const license = licenses[id];
+  return license ? { id, ...license } : null;
+}
+
+/** Return the full SPDX text for one exact license identifier. */
+export function licenseText(input: unknown): string | null {
+  return licenseInfo(input)?.licenseText ?? null;
+}
+
+/** Return the SPDX reference URL for one exact license identifier. */
+export function licenseUrl(input: unknown): string | null {
+  return licenseInfo(input)?.url ?? null;
+}
+
+/** Parse expressions and return metadata for every recognized license ID. */
+export function licenseDetails(input: LicenseInput | unknown): LicenseMetadata[] {
+  const ids = new Set(parseLicenses(input).flatMap((result) => result.licenses));
+  return [...ids].flatMap((id) => {
+    const info = licenseInfo(id);
+    return info ? [info] : [];
+  });
+}
+
+const helper = {
+  name: "license",
+  version: "1.0.0",
+  helpers: {
+    licenseParse: parseLicenses,
+    licenseInfo,
+    licenseText,
+    licenseUrl,
+    licenseDetails,
+  },
+};
+
+export default { helpers: [helper] };

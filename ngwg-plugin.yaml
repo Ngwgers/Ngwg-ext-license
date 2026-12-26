@@ -1,0 +1,8 @@
+name: license
+version: 0.1.0
+entry: src/index.ts
+engines:
+  ngwg: ">=0.3.0 <0.4.0"
+description: "SPDX license expression parsing and license metadata helpers"
+protocols:
+  - ngwg-helper-v1

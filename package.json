@@ -1,0 +1,18 @@
+{
+  "name": "ngwg-ext-license",
+  "version": "0.1.0",
+  "description": "SPDX license helpers for Ngwg themes and plugins",
+  "type": "module",
+  "module": "src/index.ts",
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "spdx-expression-parse": "^5.0.0",
+    "spdx-exceptions": "^2.5.0",
+    "spdx-license-list": "^6.12.0"
+  },
+  "devDependencies": {
+    "@types/spdx-expression-parse": "^4.0.0"
+  }
+}
